@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XMark 收藏库 · EasyMark</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="library.css"></head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#/bookmarks"><img src="icon.svg" alt=""><span>EasyMark</span></a>
+    <p class="sidebar-label">XMark · X 收藏库</p>
+    <nav aria-label="收藏分类">
+      <button class="nav-item active" data-view="all"><span>▤　全部收藏</span><span id="all-count">0</span></button>
+      <button class="nav-item" data-view="starred"><span>☆　星标收藏</span><span id="starred-count">0</span></button>
+      <button class="nav-item" data-view="likes"><span>♡　点赞</span><span id="likes-count">0</span></button>
+      <button class="nav-item" data-view="history"><span>◷　同步记录</span><span id="history-count">0</span></button>
+    </nav>
+    <div class="section-label">我的标签 <span>给收藏添加自定义标签</span></div>
+    <div id="tags" class="tag-nav"></div>
+    <div class="sidebar-bottom"><span class="local-dot"></span>保存在这台设备上<p>来源：X 收藏归档</p><button id="settings-open" class="text-button">归档设置</button></div>
+  </aside>
+  <main>
+    <header class="topbar"><span>我的资料库 <span class="slash">/</span> XMark</span><div class="top-actions"><button id="import-open">导入备份</button><button id="backup">备份 JSON</button><button id="sync" class="primary">连接更新文件</button></div></header>
+    <section class="library-heading"><div><h1 id="view-title">全部收藏</h1><p>导入 X 收藏归档，按作者、标签或笔记查找帖子。</p></div><div class="sync-meta"><div id="sync-mode" role="status"></div><div id="sync-status" role="status">正在打开本地收藏库…</div></div></section>
+    <div class="translation-progress"><span id="translation-status" role="status"></span><button id="translation-retry" class="text-button" hidden>读取最新译文</button></div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="search-panel" class="search-panel" aria-label="搜索与筛选">
+      <div class="search-line"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="搜索收藏" placeholder="搜索正文、作者、回复或笔记…"><kbd>/</kbd></div>
+      <div class="filters"><input id="author" aria-label="作者" placeholder="作者或 @用户名"><select id="type" aria-label="内容类型"><option value="all">全部类型</option><option value="AI技术">AI技术</option><option value="市场信息">市场信息</option><option value="实用技能">实用技能</option><option value="其他">其他</option></select><label>采集日期 <input id="from" type="date" aria-label="采集开始日期"></label><label>至 <input id="to" type="date" aria-label="采集结束日期"></label><button id="reset" class="text-button">重置筛选</button></div>
+    </section>
+    <div id="results-toolbar" class="results-toolbar"><span id="result-count" aria-live="polite">正在读取…</span><div><button id="export-md" class="text-button">导出当前结果 .md</button><select id="sort" aria-label="排序"><option value="newest">最近采集</option><option value="oldest">最早采集</option></select><button id="layout" aria-label="切换列表视图" title="切换列表视图">☷</button></div></div>
+    <section id="history" class="sync-history" aria-label="同步记录" hidden></section>
+    <section id="cards" class="cards" aria-label="收藏列表"></section>
+    <div id="empty" class="empty" hidden><div class="empty-icon">▤</div><h2>还没有收藏</h2><p>导入 JSON 备份，或连接本机的 X 收藏归档。</p><button id="empty-import">导入备份</button></div>
+    <footer class="pagination"><button id="more" hidden>加载更多</button><p id="footnote">收藏原文与互动数据来自采集时的归档，可能与当前 X 页面不同。</p></footer>
+  </main>
+  <dialog id="detail" class="detail"><div class="dialog-top"><span>收藏详情</span><button id="detail-close" aria-label="关闭详情">✕</button></div><div id="detail-content"></div><form id="note-form"><h3>整理这条收藏</h3><label>分类<select id="note-category"><option value="">自动分类</option><option>AI技术</option><option>市场信息</option><option>实用技能</option><option>其他</option></select></label><p id="category-source" class="hint"></p><label>标签<input id="note-tags" placeholder="例如：AI 工具, 阅读, 投资"></label><label>我的笔记<textarea id="note-text" rows="3" placeholder="记下为什么收藏它…"></textarea></label><button class="primary" type="submit">保存整理</button><span id="note-status" role="status"></span></form></dialog>
+  <dialog id="settings" class="settings">
+    <div class="dialog-top"><h2>归档设置</h2><button id="settings-close" aria-label="关闭归档设置">✕</button></div>
+    <p>连接本机保存 X 收藏的文件，让 XMark 读取以后新增的收藏。只需选择一次；未连接时只能浏览已保存的数据。收藏和笔记保存在扩展里。</p>
+    <p class="hint">头像从 X 图片服务器加载。原收藏 CLI 优先调用 X/Grok 获取中文，将原文和译文一起保存到 bookmark_archive.jsonl。扩展仅读取本地归档；关闭收藏页不影响 CLI 补译。</p>
+    <p id="archive-name"></p>
+    <button id="choose-archive" type="button">选择或更换归档文件</button>
+    <button id="disconnect" type="button">断开文件</button>
+    <p class="hint">选择保存 X 收藏的 JSON 或 JSONL 文件。断开文件不会清除已保存的收藏。</p>
+    <form id="settings-form">
+      <label class="read-check"><input id="auto-sync" type="checkbox" checked>收藏库打开且可见时，每 5 分钟读取新增内容</label>
+      <p class="hint">原有采集任务继续负责保存 X 收藏。只读取选中的文件，不改写原归档；文件移动后需要重新选择。</p>
+      <p id="settings-error" role="alert"></p><button class="primary" type="submit">保存设置</button>
+    </form>
+  </dialog>
+  <input id="import-file" type="file" accept=".json,.jsonl,application/json" hidden>
+  <script type="module" src="library.js"></script>
+</body></html>

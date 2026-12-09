@@ -1,0 +1,27 @@
+// IndexedDB keeps the full archive off localStorage's small synchronous quota.
+const database = new Promise((resolve, reject) => {
+  const request = indexedDB.open('ohc-bookmarks', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('library');
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+
+export async function read(key, fallback) {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('library').objectStore('library').get(key);
+    request.onsuccess = () => resolve(request.result ?? fallback);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function writeMany(values) {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readwrite');
+    for (const [key, value] of Object.entries(values)) tx.objectStore('library').put(value, key);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('本地保存中断'));
+  });
+}
