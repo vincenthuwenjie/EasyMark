@@ -54,13 +54,11 @@ function withTranslations(row) {
   const enrich = part => ({...part, translation: part.translation || (Object.hasOwn(translations, part.text) ? translations[part.text] : '')});
   return {...enrich(row), quote: row.quote ? enrich(row.quote) : null, top_comments: row.top_comments.map(enrich)};
 }
-function translationStatus() {
-  $('translation-status').textContent = '中文译文由原收藏 CLI 获取并存入 JSONL · 来源优先 X/Grok · 更新收藏即可读取';
-  $('translation-status').title = '';
-  $('translation-retry').hidden = false;
-  $('translation-retry').disabled = busy;
-  $('translation-retry').textContent = '读取最新译文';
+function refreshTranslations() {
   document.querySelectorAll('[data-translatable]').forEach(node => node.updateTranslation());
+}
+function sourceLabel(value) {
+  return String(value || '').replace(/\bohc\b/gi, 'EasyMark');
 }
 function postContent(text, known = '', lang = '', className = '', source = '') {
   const box = element('div', 'translated-content');
@@ -69,7 +67,7 @@ function postContent(text, known = '', lang = '', className = '', source = '') {
   const label = element('span');
   const toggle = button('', () => {
     if (originals.has(text)) originals.delete(text); else originals.add(text);
-    translationStatus();
+    refreshTranslations();
   }, 'text-button');
   const body = element('p', `post-text ${className}`);
   controls.append(label, toggle); box.append(controls, body);
@@ -81,7 +79,7 @@ function postContent(text, known = '', lang = '', className = '', source = '') {
     controls.hidden = !available && (!needsTranslation(text, lang) || translated === text);
     toggle.hidden = !available;
     toggle.textContent = original ? '显示中文' : '显示原文';
-    label.textContent = available ? (original ? '原文' : `中文译文 · ${source || (Object.hasOwn(translations, text) && translations[text] === translated ? 'Google 翻译' : '已有归档')}`) : '尚未翻译 · 等待本机后台补译';
+    label.textContent = available ? (original ? '原文' : `中文译文 · ${sourceLabel(source) || (Object.hasOwn(translations, text) && translations[text] === translated ? 'Google 翻译' : '已有归档')}`) : '尚未翻译 · 等待本机后台补译';
   };
   box.updateTranslation();
   return box;
@@ -141,7 +139,7 @@ function card(row) {
   if (tags.childNodes.length) article.append(tags);
   const footer = element('div', 'card-footer');
   const metrics = element('div', 'metrics');
-  metrics.title = `来源：${row.source}；采集于 ${row.captured_at || '未知'}`;
+  metrics.title = `来源：${sourceLabel(row.source)}；采集于 ${row.captured_at || '未知'}`;
   for (const [key, symbol] of [['replies', '↩'], ['retweets', '⇄'], ['likes', '♡']]) {
     const value = row.metrics?.[key];
     if (typeof value === 'number') metrics.append(element('span', '', `${symbol} ${value.toLocaleString()}`));
@@ -167,7 +165,7 @@ function renderHistory() {
     const head = element('div', 'sync-entry-heading');
     head.append(element('strong', '', entry.action), element('span', entry.status === 'error' ? 'sync-failed' : 'sync-success', entry.status === 'error' ? '失败' : '成功'));
     row.append(head, element('p', 'sync-entry-time', new Date(entry.time).toLocaleString('zh-CN', {hour12: false})),
-      element('p', '', `来源：${entry.source || '本地归档'}`));
+      element('p', '', `来源：${sourceLabel(entry.source) || '本地归档'}`));
     if (entry.status === 'success') row.append(element('p', '', `读取 ${entry.received.toLocaleString()} 条 · 新增 ${entry.added.toLocaleString()} 条 · 库内共 ${entry.total.toLocaleString()} 条`));
     else row.append(element('p', 'sync-failed', entry.error), element('p', '', `已保留 ${entry.total.toLocaleString()} 条收藏`));
     if (entry.warnings?.length) row.append(element('p', '', entry.warnings.join('\n')));
@@ -205,7 +203,7 @@ function render() {
   }
   $('result-count').textContent = `${results.length.toLocaleString()} 条收藏${results.length !== rows.length ? ` / 共 ${rows.length.toLocaleString()} 条` : ''}`;
   $('cards').replaceChildren(...results.slice(0, limit).map(card));
-  translationStatus();
+  refreshTranslations();
   $('empty').hidden = results.length > 0;
   $('empty').querySelector('h2').textContent = rows.length ? '没有找到匹配的收藏' : '还没有收藏';
   $('empty').querySelector('p').textContent = rows.length ? '试试其他关键词，或重置筛选条件。' : '导入 JSON 备份，或连接本机的 X 收藏归档。';
@@ -253,7 +251,7 @@ function openDetail(row) {
       content.append(block);
     }
   }
-  content.append(element('p', 'source-line', `来源：${row.source}\n采集时间：${row.captured_at || '未知'}；归档内容不代表原帖当前状态。`), link('在 X 查看原帖 ↗', row.url));
+  content.append(element('p', 'source-line', `来源：${sourceLabel(row.source)}\n采集时间：${row.captured_at || '未知'}；归档内容不代表原帖当前状态。`), link('在 X 查看原帖 ↗', row.url));
   const meta = metaFor(row.tweet_id);
   $('note-category').value = meta.category || '';
   $('category-source').textContent = `${meta.category ? '手动分类' : '正文关键词自动分类'}：${categoryFor(row, meta)}`;
@@ -263,16 +261,9 @@ function openDetail(row) {
   $('detail').showModal();
   $('detail').scrollTop = 0;
 }
-function syncStatus(prefix) {
-  const time = snapshot.synced_at ? new Date(snapshot.synced_at).toLocaleString('zh-CN', {hour12: false}) : '';
-  $('sync-status').textContent = prefix || (time ? `已存于本机 · ${time}` : '尚未同步 · 支持离线导入');
-}
 function sourceStatus() {
-  $('translation-retry').disabled = busy;
-  $('archive-name').textContent = archiveHandle ? `已连接：${archiveHandle.name}` : '尚未连接更新文件，当前只显示已保存的数据';
+  $('archive-name').textContent = archiveHandle ? `已连接：${archiveHandle.name}` : '尚未连接归档文件';
   $('sync').textContent = archiveHandle ? '↻ 更新收藏' : '连接更新文件';
-  $('sync-mode').textContent = !archiveHandle ? '自动更新未连接 · 当前只显示已保存的数据' :
-    settings.auto ? '已设为每 5 分钟读取更新 · 页面打开且可见时生效' : '自动更新已关闭 · 可点击「更新收藏」手动读取';
   $('disconnect').disabled = !archiveHandle || busy;
 }
 async function saveIncoming(incoming, handle = archiveHandle, action = '手动更新') {
@@ -283,7 +274,7 @@ async function saveIncoming(incoming, handle = archiveHandle, action = '手动�
   await writeMany({snapshot: next, archiveHandle: handle, syncHistory: history});
   syncHistory = history;
   snapshot = next; archiveHandle = handle;
-  notice(); render(); sourceStatus(); syncStatus();
+  notice(); render(); sourceStatus();
 }
 async function recordFailure(action, source, error) {
   const history = prependHistory(syncHistory, syncEntry({action, source, before: snapshot.records, error: error.message || String(error)}));
@@ -298,7 +289,7 @@ async function selectArchive() {
   $('choose-archive').disabled = true; $('disconnect').disabled = true;
   let source = '选择归档文件';
   try {
-    const [handle] = await window.showOpenFilePicker({id: 'ohc-bookmark-archive', multiple: false,
+    const [handle] = await window.showOpenFilePicker({id: 'easymark-bookmark-archive', multiple: false,
       types: [{description: 'X 收藏归档', accept: {'application/json': ['.json', '.jsonl']}}]});
     source = handle.name;
     const incoming = await readArchive(handle, true);
@@ -312,10 +303,10 @@ async function sync(interactive = false, action = interactive ? '手动更新' :
   if (busy) return;
   if (!archiveHandle) {if (interactive) await selectArchive(); return;}
   busy = true; $('sync').disabled = true; $('choose-archive').disabled = true; $('disconnect').disabled = true;
-  syncStatus('正在读取归档文件…');
+
   try {await saveIncoming(await readArchive(archiveHandle, interactive), archiveHandle, action);}
   catch (error) {
-    syncStatus(`更新未完成 · 保留 ${snapshot.records.length.toLocaleString()} 条离线收藏`);
+
     await recordFailure(action, archiveHandle.name, error);
   } finally {busy = false; $('sync').disabled = false; $('choose-archive').disabled = false; sourceStatus();}
 }
@@ -336,7 +327,6 @@ $('reset').addEventListener('click', () => {for (const id of ['search', 'author'
 $('more').addEventListener('click', () => {limit += 40; render();});
 $('layout').addEventListener('click', () => {const list = $('cards').classList.toggle('list'); $('layout').setAttribute('aria-label', list ? '切换卡片视图' : '切换列表视图');});
 $('sync').addEventListener('click', () => sync(true));
-$('translation-retry').addEventListener('click', () => sync(true));
 function setCollapsed(collapsed) {
   document.body.classList.toggle('compact', collapsed);
   const label = collapsed ? '展开侧栏' : '收起侧栏';
@@ -353,7 +343,7 @@ $('collapse').onclick = () => {
 for (const [id, title, copy] of [
   ['profile-open', '本地账户', '书签、标签和笔记保存在当前浏览器。可通过「备份 JSON」迁移至其他设备。'],
   ['help-open', '帮助', '点击「导入备份」选择 XMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
-  ['changes-open', '更新日志 · v1.5.0', '导航更新为书签、点赞、关注和同步记录。原星标已沿用到关注列表。标签筛选移到搜索区。']
+  ['changes-open', '更新日志 · v1.5.1', '精简书签页的导航、译文和同步提示。导入与更新记录可在「同步记录」查看。']
 ]) {
   $(id).onclick = () => {
     $('info-title').textContent = title;
@@ -367,7 +357,7 @@ $('settings-close').addEventListener('click', () => $('settings').close());
 $('choose-archive').addEventListener('click', selectArchive);
 $('disconnect').addEventListener('click', async () => {
   if (busy) return;
-  try {await writeMany({archiveHandle: null}); archiveHandle = null; sourceStatus(); syncStatus('已断开归档文件，已保存的收藏和笔记仍在本机');}
+  try {await writeMany({archiveHandle: null}); archiveHandle = null; sourceStatus();}
   catch (error) {report(error);}
 });
 $('note-form').addEventListener('submit', async event => {
@@ -404,7 +394,7 @@ $('import-file').addEventListener('change', async event => {
     const history = prependHistory(syncHistory, syncEntry({action: '导入备份', source: file.name,
       before: snapshot.records, incoming: incoming.records, after: next.records, warnings: incoming.warnings}));
     await writeMany({snapshot: next, annotations: notes, syncHistory: history}); snapshot = next; annotations = notes; syncHistory = history;
-    notice(); render(); syncStatus(`已导入 ${incoming.records.length.toLocaleString()} 条，合并后 ${next.records.length.toLocaleString()} 条`);
+    notice(); render();
   } catch (error) {await recordFailure('导入备份', file.name, error);}
   finally {event.target.value = ''; busy = false; $('sync').disabled = false;}
 });
@@ -419,7 +409,7 @@ async function start() {
   translations = await read('translations', {});
   settings = {auto: settings.auto !== false}; // Retire the old bridge URL/token, preserving existing data.
   await writeMany({settings});
-  render(); notice(); sourceStatus(); syncStatus();
+  render(); notice(); sourceStatus();
   if (archiveHandle && settings.auto) await sync(false, '打开时更新');
   setInterval(() => {if (settings.auto && archiveHandle && !document.hidden && !$('settings').open) sync();}, 300000);
 }

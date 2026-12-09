@@ -1,10 +1,16 @@
 // IndexedDB keeps the full archive off localStorage's small synchronous quota.
-const database = new Promise((resolve, reject) => {
-  const request = indexedDB.open('ohc-bookmarks', 1);
-  request.onupgradeneeded = () => request.result.createObjectStore('library');
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-});
+async function openDatabase() {
+  // Existing installs keep their database and file handles across upgrades.
+  const previous = 'ohc-bookmarks';
+  const usePrevious = !indexedDB.databases || (await indexedDB.databases()).some(db => db.name === previous);
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(usePrevious ? previous : 'easymark-bookmarks', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('library');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+const database = openDatabase();
 
 export async function read(key, fallback) {
   const db = await database;

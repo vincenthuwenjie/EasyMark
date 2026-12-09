@@ -48,7 +48,7 @@ export function parseImport(text, sourceName = '') {
     });
   }
   const rows = Array.isArray(payload) ? payload : payload?.records || (payload?.tweet_id ? [payload] : undefined);
-  if (!Array.isArray(rows)) throw new Error('请选择 OHC JSON 备份或 bookmark_archive.jsonl');
+  if (!Array.isArray(rows)) throw new Error('请选择 EasyMark JSON 备份或 bookmark_archive.jsonl');
   if (payload.schema_version && payload.schema_version !== 1) throw new Error('不支持此备份版本');
   const records = rows.map(row => normalizeRecord({...row, source: row?.source || sourceName}));
   const annotations = {};

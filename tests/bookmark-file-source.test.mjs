@@ -60,7 +60,7 @@ test('switching from bridge data to direct file retains existing translations', 
 test('archive remains local; extension needs no translation network permission', async () => {
   const root = new URL('../extension/', import.meta.url);
   const manifest = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8'));
-  assert.equal(manifest.version, '1.5.0');
+  assert.equal(manifest.version, '1.5.1');
   assert.deepEqual(manifest.host_permissions, []);
   assert.match(manifest.content_security_policy.extension_pages, /connect-src 'none';/);
   for (const name of ['library.js','file-source.js','library.html']) {
