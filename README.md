@@ -1,6 +1,6 @@
 # EasyMark
 
-EasyMark 是一个本地收藏管理 Chrome 扩展。首个功能 XMark 可以搜索 X 收藏、筛选作者和日期、添加标签与笔记，以及导出 Markdown 或 JSON 备份。
+EasyMark 是一个本地收藏管理 Chrome 扩展。首个功能 XMark 可以搜索 X 收藏、关注书签、筛选作者和日期、添加标签与笔记，以及导出 Markdown 或 JSON 备份。
 
 ## 安装
 

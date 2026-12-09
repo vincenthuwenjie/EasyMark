@@ -114,10 +114,10 @@ function authorHeader(row) {
   }, 'star-button');
   function updateStar() {
     const starred = metaFor(row.tweet_id).starred === true;
-    star.textContent = starred ? '★' : '☆';
+    star.textContent = starred ? '已关注' : '关注';
     star.setAttribute('aria-pressed', String(starred));
-    star.setAttribute('aria-label', starred ? '取消星标收藏' : '加入星标收藏');
-    star.title = starred ? '取消本地星标' : '标记为重点收藏（仅保存在本机）';
+    star.setAttribute('aria-label', starred ? '取消关注' : '关注这条书签');
+    star.title = starred ? '取消关注' : '关注这条书签';
   }
   updateStar();
   header.append(star);
@@ -177,12 +177,12 @@ function renderHistory() {
 function render() {
   const rows = snapshot.records;
   results = filterRecords(rows.map(withTranslations), annotations, currentFilters());
-  $('all-count').textContent = rows.length.toLocaleString();
-  $('starred-count').textContent = rows.filter(r => metaFor(r.tweet_id).starred === true).length.toLocaleString();
-  $('likes-count').textContent = rows.filter(r => r.liked_by_me).length.toLocaleString();
-  $('history-count').textContent = syncHistory.length.toLocaleString();
-  $('view-title').textContent = tag ? `# ${tag}` : {all: '全部收藏', starred: '星标收藏', likes: '点赞', history: '同步记录'}[view];
-  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view && !tag));
+  $('view-title').textContent = tag ? `# ${tag}` : {all: '书签', starred: '关注', likes: '点赞', history: '同步记录'}[view];
+  document.querySelectorAll('[data-view]').forEach(button => {
+    const selected = button.dataset.view === view;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-current', selected ? 'page' : 'false');
+  });
   const counts = new Map();
   for (const row of rows) for (const name of metaFor(row.tweet_id).tags || []) counts.set(name, (counts.get(name) || 0) + 1);
   $('tags').replaceChildren();
@@ -209,6 +209,10 @@ function render() {
   $('empty').hidden = results.length > 0;
   $('empty').querySelector('h2').textContent = rows.length ? '没有找到匹配的收藏' : '还没有收藏';
   $('empty').querySelector('p').textContent = rows.length ? '试试其他关键词，或重置筛选条件。' : '导入 JSON 备份，或连接本机的 X 收藏归档。';
+  if (view === 'starred' && !rows.some(row => metaFor(row.tweet_id).starred)) {
+    $('empty').querySelector('h2').textContent = '还没有关注的书签';
+    $('empty').querySelector('p').textContent = '在书签上点击「关注」，就能在这里找到它。';
+  }
   if (view === 'likes' && !rows.some(row => row.liked_by_me)) {
     $('empty').querySelector('h2').textContent = '尚未接入点赞数据';
     $('empty').querySelector('p').textContent = '这里显示你在 X 上点过赞的推文。现有归档仅包含收藏，原帖获赞数不代表你的点赞。';
@@ -333,6 +337,30 @@ $('more').addEventListener('click', () => {limit += 40; render();});
 $('layout').addEventListener('click', () => {const list = $('cards').classList.toggle('list'); $('layout').setAttribute('aria-label', list ? '切换卡片视图' : '切换列表视图');});
 $('sync').addEventListener('click', () => sync(true));
 $('translation-retry').addEventListener('click', () => sync(true));
+function setCollapsed(collapsed) {
+  document.body.classList.toggle('compact', collapsed);
+  const label = collapsed ? '展开侧栏' : '收起侧栏';
+  $('collapse').setAttribute('aria-expanded', String(!collapsed));
+  $('collapse').setAttribute('aria-label', label);
+  $('collapse').title = label;
+}
+setCollapsed(localStorage.getItem('compact-sidebar') === 'true');
+$('collapse').onclick = () => {
+  const compact = !document.body.classList.contains('compact');
+  localStorage.setItem('compact-sidebar', String(compact));
+  setCollapsed(compact);
+};
+for (const [id, title, copy] of [
+  ['profile-open', '本地账户', '书签、标签和笔记保存在当前浏览器。可通过「备份 JSON」迁移至其他设备。'],
+  ['help-open', '帮助', '点击「导入备份」选择 XMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
+  ['changes-open', '更新日志 · v1.5.0', '导航更新为书签、点赞、关注和同步记录。原星标已沿用到关注列表。标签筛选移到搜索区。']
+]) {
+  $(id).onclick = () => {
+    $('info-title').textContent = title;
+    $('info-copy').textContent = copy;
+    $('info').showModal();
+  };
+}
 $('settings-open').addEventListener('click', openSettings);
 $('detail-close').addEventListener('click', () => $('detail').close());
 $('settings-close').addEventListener('click', () => $('settings').close());
