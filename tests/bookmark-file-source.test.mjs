@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {readArchive} from '../extension/file-source.js';
+import {readArchive, checkArchive} from '../extension/file-source.js';
 import {mergeRecords, parseImport} from '../extension/core.js';
 
 function fileHandle(permission = 'granted', granted = 'granted') {
@@ -31,7 +31,7 @@ test('refresh gets a new file snapshot, including appended bookmarks', async () 
 });
 test('automatic refresh never prompts when permission has expired', async () => {
   const handle = fileHandle('prompt');
-  await assert.rejects(readArchive(handle), /更新收藏/);
+  await assert.rejects(readArchive(handle), /从文件更新/);
   assert.deepEqual(handle.calls, [['query', 'read']]);
 });
 test('user refresh can request only read permission and handles denial', async () => {
@@ -60,11 +60,25 @@ test('switching from bridge data to direct file retains existing translations', 
 test('archive remains local; extension needs no translation network permission', async () => {
   const root = new URL('../extension/', import.meta.url);
   const manifest = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8'));
-  assert.equal(manifest.version, '1.5.1');
+  assert.equal(manifest.version, '1.6.0');
   assert.deepEqual(manifest.host_permissions, []);
   assert.match(manifest.content_security_policy.extension_pages, /connect-src 'none';/);
   for (const name of ['library.js','file-source.js','library.html']) {
     const source = await readFile(new URL(name, root), 'utf8');
     assert.doesNotMatch(source, /127\.0\.0\.1|localhost|\/api\/|\bfetch\(/);
   }
+});
+
+test('auto checks skip only identical bytes, manual checks always parse, and invalid changes can be retried', async () => {
+  let text = '{"tweet_id":"1","text":"one"}';
+  const handle = {queryPermission: async () => 'granted', getFile: async () => new File([text], 'archive.jsonl', {lastModified:1})};
+  const first = await checkArchive(handle, true);
+  assert.equal((await checkArchive(handle, false, first.digest)).incoming, undefined);
+  assert.equal((await checkArchive(handle, true, first.digest)).incoming.records[0].text, 'one');
+  text = text.replace('one','two');
+  assert.equal((await checkArchive(handle, false, first.digest)).incoming.records[0].text, 'two');
+  text = '{';
+  await assert.rejects(checkArchive(handle, false, first.digest));
+  text = '{"tweet_id":"2","text":"new"}';
+  assert.equal((await checkArchive(handle, false, first.digest)).incoming.records[0].tweet_id, '2');
 });

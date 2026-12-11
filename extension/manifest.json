@@ -1,16 +1,21 @@
 {
   "manifest_version": 3,
   "name": "EasyMark",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "通过 XMark 导入、搜索和整理 X 收藏，为帖子添加标签与笔记。",
   "action": {
     "default_title": "打开 EasyMark"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://pbs.twimg.com; media-src https://video.twimg.com; connect-src 'none'; object-src 'none'"
   },
-  "host_permissions": []
+  "host_permissions": [],
+  "permissions": [
+    "nativeMessaging",
+    "alarms"
+  ]
 }

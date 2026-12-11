@@ -5,10 +5,10 @@
   <aside class="sidebar">
     <div class="brand-row"><div class="brand"><img src="icon.svg" alt=""><strong>EasyMark</strong></div><button id="collapse" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v16H3z M9 4v16m7-11-3 3 3 3"/></svg></button></div>
     <nav aria-label="XMark 导航"><button title="书签" aria-label="书签" class="nav-item" data-view="all"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>书签</span></button><button title="点赞" aria-label="点赞" class="nav-item" data-view="likes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 20 4 12C-2 4 7 0 12 7c5-7 14-3 8 5z"/></svg><span>点赞</span></button><button title="关注" aria-label="关注" class="nav-item" data-view="starred"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M19 14a4 4 0 0 1 3 4v2 M16 4a4 4 0 0 1 0 7 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><span>关注</span></button><button title="同步记录" aria-label="同步记录" class="nav-item" data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4v5h5 M3 9a9 9 0 1 1 0 6 M12 7v5l4 2"/></svg><span>同步记录</span></button></nav><nav class="secondary" aria-label="工具"><button title="本地账户" aria-label="本地账户" class="nav-item" id="profile-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 8 0 0 1 16 0"/></svg><span>本地账户</span></button><button title="设置" aria-label="设置" class="nav-item" id="settings-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16 M8 3v6m8 0v6m-7 0v6"/></svg><span>设置</span></button><button title="帮助" aria-label="帮助" class="nav-item" id="help-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3 M12 17h.01"/></svg><span>帮助</span></button></nav>
-    <button class="changes" id="changes-open" aria-label="更新日志" title="更新日志"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h14v18H5z M8 8h8m-8 4h8m-8 4h5"/></svg><span>更新日志</span><small>v1.5.1</small></button>
+    <button class="changes" id="changes-open" aria-label="更新日志" title="更新日志"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h14v18H5z M8 8h8m-8 4h8m-8 4h5"/></svg><span>更新日志</span><small>v1.6.0</small></button>
   </aside>
   <main>
-    <header class="topbar"><div class="top-actions"><button id="import-open">导入备份</button><button id="backup">备份 JSON</button><button id="sync" class="primary">连接更新文件</button></div></header>
+    <header class="topbar"><div class="top-actions"><button id="import-open">导入备份</button><button id="backup">备份 JSON</button><button id="platform-open">连接平台</button><button id="sync" class="primary">同步到最新</button><span id="platform-result" role="status"></span></div></header>
     <section class="library-heading"><div><h1 id="view-title">书签</h1><p>导入 X 收藏归档，按作者、标签或笔记查找帖子。</p></div></section>
     <div id="notice" class="notice" role="status" hidden></div>
     <section id="search-panel" class="search-panel" aria-label="搜索与筛选">
@@ -23,16 +23,23 @@
     <footer class="pagination"><button id="more" hidden>加载更多</button><p id="footnote">收藏原文与互动数据来自采集时的归档，可能与当前 X 页面不同。</p></footer>
   </main>
   <dialog id="detail" class="detail"><div class="dialog-top"><span>收藏详情</span><button id="detail-close" aria-label="关闭详情">✕</button></div><div id="detail-content"></div><form id="note-form"><h3>整理这条收藏</h3><label>分类<select id="note-category"><option value="">自动分类</option><option>AI技术</option><option>市场信息</option><option>实用技能</option><option>其他</option></select></label><p id="category-source" class="hint"></p><label>标签<input id="note-tags" placeholder="例如：AI 工具, 阅读, 投资"></label><label>我的笔记<textarea id="note-text" rows="3" placeholder="记下为什么收藏它…"></textarea></label><button class="primary" type="submit">保存整理</button><span id="note-status" role="status"></span></form></dialog>
-  <dialog id="settings" class="settings">
+  <dialog id="platform" class="settings"><div class="dialog-top"><h2>连接平台</h2><button id="platform-close" type="button">关闭</button></div>
+<p>X · twitter-cli</p><p id="platform-account"></p>
+<button id="platform-test" type="button">测试连接</button><button id="platform-disconnect" type="button">断开平台</button>
+<p id="platform-status" role="status"></p>
+<label><input id="platform-auto" type="checkbox">打开 EasyMark 时同步，Chrome 运行期间每 5 分钟自动同步</label>
+<p class="hint">首次读取最近 100 条收藏。之后按上次同步位置补齐新增，保留已有收藏。</p>
+<details><summary>首次安装本机连接器</summary><p>先安装 Python 3 和 twitter-cli，并在本机浏览器登录 X。在 EasyMark 仓库根目录运行下面的命令。</p><code id="install-platform"></code></details>
+</dialog><dialog id="settings" class="settings">
     <div class="dialog-top"><h2>归档设置</h2><button id="settings-close" aria-label="关闭归档设置">✕</button></div>
     <p>连接本机保存 X 收藏的文件，让 XMark 读取以后新增的收藏。只需选择一次；未连接时只能浏览已保存的数据。收藏和笔记保存在扩展里。</p>
-    <p class="hint">头像从 X 图片服务器加载。原收藏 CLI 优先调用 X/Grok 获取中文，将原文和译文一起保存到 bookmark_archive.jsonl。扩展仅读取本地归档；关闭收藏页不影响 CLI 补译。</p>
+    <p class="hint">头像从 X 图片服务器加载。要看到刚在 X 上收藏的帖子，请先用采集工具更新已连接的 JSON 或 JSONL 文件，再点「从文件更新」。</p>
     <p id="archive-name"></p>
-    <button id="choose-archive" type="button">选择或更换归档文件</button>
+    <button id="file-refresh" type="button">从文件更新</button><button id="choose-archive" type="button">选择或更换归档文件</button>
     <button id="disconnect" type="button">断开文件</button>
     <p class="hint">选择保存 X 收藏的 JSON 或 JSONL 文件。断开文件不会清除已保存的收藏。</p>
     <form id="settings-form">
-      <label class="read-check"><input id="auto-sync" type="checkbox" checked>收藏库打开且可见时，每 5 分钟读取新增内容</label>
+      <label class="read-check"><input id="auto-sync" type="checkbox" checked>收藏库打开且可见时，每 5 分钟检查归档文件变化</label>
       <p class="hint">原有采集任务继续负责保存 X 收藏。只读取选中的文件，不改写原归档；文件移动后需要重新选择。</p>
       <p id="settings-error" role="alert"></p><button class="primary" type="submit">保存设置</button>
     </form>

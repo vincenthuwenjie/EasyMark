@@ -1,6 +1,7 @@
 import {safeUrl, parseImport, mergeRecords, filterRecords, cleanTags, toMarkdown, categoryFor, normalizeRecord} from './core.js';
-import {read, writeMany} from './store.js';
-import {readArchive} from './file-source.js';
+import {read, writeMany, update} from './store.js';
+import {callPlatform} from './platform.js';
+import {checkArchive} from './file-source.js';
 import {syncEntry, prependHistory} from './sync-history.js';
 import {needsTranslation} from './translation.js';
 
@@ -9,6 +10,8 @@ let snapshot = {records: [], warnings: [], sources: []};
 let annotations = {};
 let settings = {auto: true};
 let archiveHandle = null;
+let archiveDigest = null;
+let platform = null;
 let syncHistory = [];
 let translations = {};
 const originals = new Set();
@@ -45,9 +48,8 @@ function notice() {
 }
 function metaFor(id) { return annotations[id] || {tags: [], note: '', read: false, starred: false}; }
 async function saveMeta(id, patch) {
-  const next = {...annotations, [id]: {...metaFor(id), ...patch}};
-  await writeMany({annotations: next});
-  annotations = next;
+  const saved=await update(['annotations'],({annotations={}})=>({annotations:{...annotations,[id]:{...metaFor(id),...annotations[id],...patch}}}));
+  annotations=saved.annotations;
   render();
 }
 function withTranslations(row) {
@@ -166,7 +168,7 @@ function renderHistory() {
     head.append(element('strong', '', entry.action), element('span', entry.status === 'error' ? 'sync-failed' : 'sync-success', entry.status === 'error' ? '失败' : '成功'));
     row.append(head, element('p', 'sync-entry-time', new Date(entry.time).toLocaleString('zh-CN', {hour12: false})),
       element('p', '', `来源：${sourceLabel(entry.source) || '本地归档'}`));
-    if (entry.status === 'success') row.append(element('p', '', `读取 ${entry.received.toLocaleString()} 条 · 新增 ${entry.added.toLocaleString()} 条 · 库内共 ${entry.total.toLocaleString()} 条`));
+    if (entry.status === 'success') row.append(element('p', '', `读取 ${entry.received.toLocaleString()} 条 · 新增 ${entry.added.toLocaleString()} 条${Number.isInteger(entry.updated) ? ` · 更新 ${entry.updated.toLocaleString()} 条` : ''} · 库内共 ${entry.total.toLocaleString()} 条`));
     else row.append(element('p', 'sync-failed', entry.error), element('p', '', `已保留 ${entry.total.toLocaleString()} 条收藏`));
     if (entry.warnings?.length) row.append(element('p', '', entry.warnings.join('\n')));
     target.append(row);
@@ -263,25 +265,40 @@ function openDetail(row) {
 }
 function sourceStatus() {
   $('archive-name').textContent = archiveHandle ? `已连接：${archiveHandle.name}` : '尚未连接归档文件';
-  $('sync').textContent = archiveHandle ? '↻ 更新收藏' : '连接更新文件';
+  $('file-refresh').disabled = busy || !archiveHandle;
+  $('platform-open').textContent = platform ? '平台 · @'+platform.name : '连接平台';
+  $('platform-account').textContent = platform ? '已连接 @'+platform.name : '尚未连接';
+  $('platform-auto').checked = !!platform?.auto;
+  $('platform-auto').disabled = busy || !platform;
+  $('platform-test').disabled = busy;
+  $('platform-disconnect').disabled = busy || !platform;
+  $('sync').disabled = busy;
   $('disconnect').disabled = !archiveHandle || busy;
 }
-async function saveIncoming(incoming, handle = archiveHandle, action = '手动更新') {
-  const next = {...incoming, records: mergeRecords(snapshot.records, incoming.records), synced_at: new Date().toISOString()};
-  delete next.annotations;
-  const history = prependHistory(syncHistory, syncEntry({action, source: handle?.name, before: snapshot.records,
-    incoming: incoming.records, after: next.records, warnings: incoming.warnings}));
-  await writeMany({snapshot: next, archiveHandle: handle, syncHistory: history});
-  syncHistory = history;
-  snapshot = next; archiveHandle = handle;
-  notice(); render(); sourceStatus();
+async function saveIncoming(incoming, handle, action, source = handle?.name, restore = false) {
+  const saved = await update(['snapshot','syncHistory','annotations'], current => {
+    const before = current.snapshot?.records || [];
+    const next = {...incoming, records:mergeRecords(before,incoming.records), synced_at:new Date().toISOString()};
+    delete next.annotations;
+    const entry = syncEntry({action,source,before,incoming:incoming.records,after:next.records,warnings:incoming.warnings});
+    const values = {snapshot:next,syncHistory:prependHistory(current.syncHistory || [],entry)};
+    if(restore)values.annotations={...incoming.annotations,...current.annotations};
+    else values.archiveHandle=handle;
+    return values;
+  });
+  snapshot=saved.snapshot;syncHistory=saved.syncHistory;
+  if(restore)annotations=saved.annotations;else archiveHandle=handle;
+  notice();render();sourceStatus();
 }
 async function recordFailure(action, source, error) {
-  const history = prependHistory(syncHistory, syncEntry({action, source, before: snapshot.records, error: error.message || String(error)}));
-  try {await writeMany({syncHistory: history}); syncHistory = history; render();}
-  catch (failure) {report(new Error(`${error.message}\n同步记录也未能保存：${failure.message}`)); return;}
+  try {
+    const saved=await update(['snapshot','syncHistory'],current=>({syncHistory:prependHistory(current.syncHistory || [],
+      syncEntry({action,source,before:current.snapshot?.records || [],error:error.message || String(error)}))}));
+    syncHistory=saved.syncHistory;render();
+  } catch (failure) {report(new Error(`${error.message}\n同步记录也未能保存：${failure.message}`));return;}
   report(error);
 }
+
 async function selectArchive() {
   if (busy) return;
   if (!window.showOpenFilePicker) {report(new Error('当前浏览器不支持持续读取文件，请使用「导入备份」选择 JSON 或 JSONL。')); return;}
@@ -292,8 +309,9 @@ async function selectArchive() {
     const [handle] = await window.showOpenFilePicker({id: 'easymark-bookmark-archive', multiple: false,
       types: [{description: 'X 收藏归档', accept: {'application/json': ['.json', '.jsonl']}}]});
     source = handle.name;
-    const incoming = await readArchive(handle, true);
+    const {incoming, digest} = await checkArchive(handle, true);
     await saveIncoming(incoming, handle, '连接归档');
+    archiveDigest = digest;
     $('settings').close();
   } catch (error) {
     if (error.name !== 'AbortError') await recordFailure('连接归档', source, error);
@@ -304,7 +322,13 @@ async function sync(interactive = false, action = interactive ? '手动更新' :
   if (!archiveHandle) {if (interactive) await selectArchive(); return;}
   busy = true; $('sync').disabled = true; $('choose-archive').disabled = true; $('disconnect').disabled = true;
 
-  try {await saveIncoming(await readArchive(archiveHandle, interactive), archiveHandle, action);}
+  try {
+    const {incoming, digest} = await checkArchive(archiveHandle, interactive, archiveDigest);
+    if (incoming) {
+      await saveIncoming(incoming, archiveHandle, action);
+      archiveDigest = digest;
+    }
+  }
   catch (error) {
 
     await recordFailure(action, archiveHandle.name, error);
@@ -326,7 +350,55 @@ for (const id of ['search', 'author', 'type', 'from', 'to', 'sort']) $(id).addEv
 $('reset').addEventListener('click', () => {for (const id of ['search', 'author', 'from', 'to']) $(id).value = ''; $('type').value = 'all'; tag = ''; limit = 40; render();});
 $('more').addEventListener('click', () => {limit += 40; render();});
 $('layout').addEventListener('click', () => {const list = $('cards').classList.toggle('list'); $('layout').setAttribute('aria-label', list ? '切换卡片视图' : '切换列表视图');});
-$('sync').addEventListener('click', () => sync(true));
+function openPlatform() {
+  sourceStatus();
+  $('install-platform').textContent = (navigator.userAgent.includes('Windows') ? 'py -3' : 'python3') + ' native/install.py ' + chrome.runtime.id;
+  $('platform').showModal();
+}
+$('platform-open').onclick = openPlatform;
+$('platform-close').onclick = () => $('platform').close();
+$('file-refresh').onclick = () => sync(true);
+$('platform-test').onclick = async () => {
+  if (busy) return;
+  busy = true; sourceStatus(); $('platform-status').textContent = '正在用 twitter-cli 验证 X 账号…';
+  try {
+    const {account} = await callPlatform({action:'test'});
+    if (platform && platform.id !== account.id) throw new Error('账号已切换，请先断开旧平台。');
+    const saved=await update(['platform'],current=>{
+      if(current.platform && current.platform.id!==account.id)throw new Error('请先断开原账号。');
+      return {platform:{...current.platform,...account}};
+    }); platform=saved.platform;
+    $('platform-status').textContent = '连接成功，可以同步收藏。';
+  } catch (error) {$('platform-status').textContent = error.message;}
+  finally {busy=false;sourceStatus();}
+};
+$('platform-disconnect').onclick = async () => {
+  if(busy)return;
+  try {await writeMany({platform:null}); platform=null; await chrome.runtime.sendMessage({type:'platform-schedule'}); $('platform-status').textContent='已断开，库内收藏已保留。';}
+  catch(error){report(error);}
+  sourceStatus();
+};
+$('platform-auto').onchange = async () => {
+  if(!platform || busy)return;
+  const auto=$('platform-auto').checked;
+  try {const saved=await update(['platform'],current=>{if(!current.platform)throw new Error('请先测试连接。');return {platform:{...current.platform,auto}};}); platform=saved.platform;await chrome.runtime.sendMessage({type:'platform-schedule'});}
+  catch(error){report(error);}
+  sourceStatus();
+};
+async function syncPlatform(automatic=false) {
+  if(busy)return;
+  if(!platform){if(!automatic)openPlatform();return;}
+  busy=true;sourceStatus();
+  $('platform-result').textContent='正在同步 X 收藏…';
+  try {
+    const result=await chrome.runtime.sendMessage({type:'platform-sync',automatic});
+    if(!result.ok)throw new Error(result.error);
+    if(result.entry)$('platform-result').textContent='同步完成 · 新增 '+result.entry.added+' 条，更新 '+result.entry.updated+' 条';
+    else $('platform-result').textContent='平台已断开或定时同步已关闭';
+  } catch(error){$('platform-result').textContent='同步失败';report(error);}
+  finally{busy=false;sourceStatus();}
+}
+$('sync').onclick = () => syncPlatform();
 function setCollapsed(collapsed) {
   document.body.classList.toggle('compact', collapsed);
   const label = collapsed ? '展开侧栏' : '收起侧栏';
@@ -343,7 +415,7 @@ $('collapse').onclick = () => {
 for (const [id, title, copy] of [
   ['profile-open', '本地账户', '书签、标签和笔记保存在当前浏览器。可通过「备份 JSON」迁移至其他设备。'],
   ['help-open', '帮助', '点击「导入备份」选择 XMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
-  ['changes-open', '更新日志 · v1.5.1', '精简书签页的导航、译文和同步提示。导入与更新记录可在「同步记录」查看。']
+  ['changes-open', '更新日志 · v1.6.0', '新增 twitter-cli 平台连接、手动同步和后台定时同步。']
 ]) {
   $(id).onclick = () => {
     $('info-title').textContent = title;
@@ -357,7 +429,7 @@ $('settings-close').addEventListener('click', () => $('settings').close());
 $('choose-archive').addEventListener('click', selectArchive);
 $('disconnect').addEventListener('click', async () => {
   if (busy) return;
-  try {await writeMany({archiveHandle: null}); archiveHandle = null; sourceStatus();}
+  try {await writeMany({archiveHandle: null}); archiveHandle = null; archiveDigest = null; sourceStatus();}
   catch (error) {report(error);}
 });
 $('note-form').addEventListener('submit', async event => {
@@ -387,14 +459,7 @@ $('import-file').addEventListener('change', async event => {
   busy = true; $('sync').disabled = true;
   try {
     const incoming = parseImport(await file.text(), file.name);
-    const next = {...incoming, records: mergeRecords(snapshot.records, incoming.records), synced_at: new Date().toISOString()};
-    delete next.annotations;
-    // Existing local edits win when restoring an older backup.
-    const notes = {...incoming.annotations, ...annotations};
-    const history = prependHistory(syncHistory, syncEntry({action: '导入备份', source: file.name,
-      before: snapshot.records, incoming: incoming.records, after: next.records, warnings: incoming.warnings}));
-    await writeMany({snapshot: next, annotations: notes, syncHistory: history}); snapshot = next; annotations = notes; syncHistory = history;
-    notice(); render();
+    await saveIncoming(incoming, null, '导入备份', file.name, true);
   } catch (error) {await recordFailure('导入备份', file.name, error);}
   finally {event.target.value = ''; busy = false; $('sync').disabled = false;}
 });
@@ -404,13 +469,20 @@ document.addEventListener('keydown', event => {
   if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) && !$('detail').open && !$('settings').open && view !== 'history') {event.preventDefault(); $('search').focus();}
 });
 
+chrome.runtime.onMessage.addListener(message=>{
+  if(message.type!=='platform-changed')return;
+  Promise.all([read('snapshot',snapshot),read('platform',null),read('syncHistory',[])])
+    .then(values=>{[snapshot,platform,syncHistory]=values;render();sourceStatus();}).catch(report);
+});
 async function start() {
   [snapshot, annotations, settings, archiveHandle, syncHistory] = await Promise.all([read('snapshot', snapshot), read('annotations', annotations), read('settings', settings), read('archiveHandle', null), read('syncHistory', [])]);
+  platform = await read('platform', null);
   translations = await read('translations', {});
   settings = {auto: settings.auto !== false}; // Retire the old bridge URL/token, preserving existing data.
   await writeMany({settings});
   render(); notice(); sourceStatus();
-  if (archiveHandle && settings.auto) await sync(false, '打开时更新');
-  setInterval(() => {if (settings.auto && archiveHandle && !document.hidden && !$('settings').open) sync();}, 300000);
+  if (platform?.auto && !document.hidden) await syncPlatform(true);
+  else if (!platform && archiveHandle && settings.auto) await sync(false, '打开时更新');
+  setInterval(() => {if(document.hidden || $('settings').open || $('platform').open)return; if(!platform && settings.auto && archiveHandle)sync();}, 300000);
 }
 start().catch(report);

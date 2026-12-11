@@ -31,3 +31,27 @@ export async function writeMany(values) {
     tx.onabort = () => reject(tx.error || new Error('本地保存中断'));
   });
 }
+
+// Compute a change from the latest persisted values in one read/write transaction.
+export async function update(keys, change) {
+  const db = await database;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('library', 'readwrite');
+    const store = tx.objectStore('library');
+    const values = {};
+    let remaining = keys.length, next, failure;
+    for (const key of keys) {
+      const request = store.get(key);
+      request.onsuccess = () => {
+        values[key] = request.result;
+        if (--remaining) return;
+        try {
+          next = change(values);
+          for (const [name, value] of Object.entries(next)) store.put(value, name);
+        } catch (error) {failure=error;tx.abort();}
+      };
+    }
+    tx.oncomplete = () => resolve(next);
+    tx.onabort = () => reject(failure || tx.error || new Error('本地更新中断'));
+  });
+}

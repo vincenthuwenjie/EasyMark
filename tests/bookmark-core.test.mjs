@@ -83,3 +83,14 @@ test('X likes require explicit user-like state, never local stars or aggregate l
   assert.equal(filterRecords([unknown,liked],{'1':{starred:false}},{view:'starred'}).length,0);
   assert.equal(parseImport(JSON.stringify({records:[liked]})).records[0].liked_by_me,true);
 });
+
+test('partial archives preserve omitted metadata, accept explicit clears, and only enrich matching older text', () => {
+  const parse = fields => parseImport(JSON.stringify({tweet_id:'1', text:'post', ...fields})).records;
+  const rich = parse({captured_at:'2026-12-01', liked_by_me:true, author:{name:'Author'}, metrics:{likes:7}});
+  const [merged] = mergeRecords(rich, parse({captured_at:'2026-12-02', liked_by_me:false}));
+  assert.equal(merged.author.name, 'Author');
+  assert.deepEqual(merged.metrics, {likes:7});
+  assert.equal(merged.liked_by_me, false);
+  assert.equal(mergeRecords([merged], parse({translation:'译文'}))[0].translation, '译文');
+  assert.equal(mergeRecords([merged], parse({text:'old',translation:'旧译'}))[0].translation, '');
+});

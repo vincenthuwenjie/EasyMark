@@ -24,3 +24,11 @@ test('history keeps latest 500 actual events without modifying old records', () 
   assert.equal(next.length,500); assert.equal(next[0],entry); assert.equal(next.at(-1).id,498);
   assert.equal(history[0].id,0); assert.equal(history.length,500);
 });
+
+test('changed existing posts count separately from new or identical posts', () => {
+  const before = [{tweet_id:'1', text:'a'}, {tweet_id:'2', text:'b'}];
+  const after = [{...before[0]}, {...before[1], translation:'乙'}, {tweet_id:'3', text:'c'}];
+  const entry = syncEntry({before, incoming:after, after});
+  assert.equal(entry.updated,1);
+  assert.equal(entry.added,1);
+});

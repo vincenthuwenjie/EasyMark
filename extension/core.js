@@ -18,12 +18,14 @@ export function categoryFor(row, meta = {}) {
   return '其他';
 }
 
+const providedFields = new WeakMap();
+
 export function normalizeRecord(row) {
   const id = String(row?.tweet_id || '');
   if (!/^\d+$/.test(id) || typeof row.text !== 'string') throw new Error('记录缺少有效 Tweet ID 或正文');
   const author = row.author && typeof row.author === 'object' ? row.author : {};
   const raw = row.raw || {};
-  return {
+  const record = {
     tweet_id: id, text: row.text, liked_by_me: row.liked_by_me === true,
     author: {name: String(author.name || ''), screenName: String(author.screenName || ''),
       profileImageUrl: safeUrl(author.profileImageUrl || raw.author?.profileImageUrl, ['pbs.twimg.com'])},
@@ -37,6 +39,10 @@ export function normalizeRecord(row) {
     lang: String(row.lang || raw.lang || ''), translation: String(row.translation || ''),
     translation_source: String(row.translation_source || ''), source: String(row.source || '导入的本地归档'),
   };
+  const provided = new Set(Object.keys(row));
+  for (const key of ['media', 'lang']) if (Object.hasOwn(raw, key)) provided.add(key);
+  providedFields.set(record, provided);
+  return record;
 }
 
 export function parseImport(text, sourceName = '') {
@@ -66,10 +72,24 @@ export function mergeRecords(existing, incoming) {
   const result = new Map(existing.map(row => [row.tweet_id, row]));
   for (const row of incoming) {
     const old = result.get(row.tweet_id);
-    if (!old || row.captured_at >= old.captured_at) result.set(row.tweet_id, {...row,
-      author: {...row.author, profileImageUrl: row.author.profileImageUrl || old?.author?.profileImageUrl || ''},
-      translation: row.translation || (row.text === old?.text ? old.translation : '') || '',
-      translation_source: row.translation ? row.translation_source : (row.text === old?.text ? old.translation_source : '') || ''});
+    if (!old) {result.set(row.tweet_id, row); continue;}
+    if (row.captured_at < old.captured_at) {
+      // An undated translation patch can enrich identical text without replacing newer facts.
+      if (row.text === old.text && !old.translation && row.translation)
+        result.set(row.tweet_id, {...old, translation: row.translation, translation_source: row.translation_source});
+      continue;
+    }
+    const next = {...row};
+    const provided = providedFields.get(row);
+    if (provided) {
+      for (const key of Object.keys(old)) {
+        if (!provided.has(key)) next[key] = old[key];
+      }
+    }
+    next.author = {...next.author, profileImageUrl: next.author?.profileImageUrl || old.author?.profileImageUrl || ''};
+    next.translation = row.translation || (row.text === old.text ? old.translation : '') || '';
+    next.translation_source = row.translation ? row.translation_source : (row.text === old.text ? old.translation_source : '') || '';
+    result.set(row.tweet_id, next);
   }
   return [...result.values()];
 }

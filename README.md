@@ -8,15 +8,18 @@ EasyMark 是一个本地收藏管理 Chrome 扩展。首个功能 XMark 可以�
 
 ## 首次使用：从自己的 X 账号导入收藏
 
-首次打开 EasyMark 时，书签库为空。按手头的数据选择入口：
+点击「连接平台」→「测试连接」。默认平台为 X，EasyMark 通过本机 twitter-cli 读取当前账号，无需选择更新文件。首次使用 Chrome 需要安装一次本机连接器：
 
-| 你手头有什么 | 怎么开始 |
-| --- | --- |
-| EasyMark 或旧版 XMark 的备份 | 点「导入备份」恢复收藏、笔记和标签。 |
-| 自己的脚本、导出服务或已经交给 Grok 整理的帖子 | 让工具按 [EasyMark 导入协议 v1](IMPORT_FORMAT.md) 输出 JSON 或 JSONL，直接导入。协议里有示例和可复制给 AI 的提示词。 |
-| 收藏还在 X 账号里，想用现成的采集工具 | 按下方步骤使用第三方 `twitter-cli` 获取并转换收藏。 |
+1. 安装 Python 3 与 twitter-cli（例如 `uv tool install twitter-cli`），在本机浏览器登录 X。运行 `twitter whoami --json` 可以验证 CLI 自身的登录状态。
+2. 下载完整 EasyMark 源码，或解压含 `native/` 的 1.6.0 安装包。在「连接平台 → 首次安装本机连接器」复制命令，在包含 `native/` 的目录执行。命令自带当前扩展 ID，会自动定位 PATH 内的 `twitter`；也可传入 `--twitter` 加可执行文件完整路径。Windows 使用 `py -3`，macOS/Linux 使用 `python3`。
+3. 点「测试连接」，核对显示的 X 账号。点「同步到最新」从 X 读取并合并。首次取最近 100 条，以后会向前翻到上次的位置；一次最多检查 3200 条。X 上取消收藏不会删除本地资料。
+4. 需要自动更新时，在「连接平台」勾选定时同步。Chrome 运行期间每 5 分钟检查一次，关闭资料库页面也可运行；系统休眠期间不保证按点执行。可在「同步记录」查看结果。
 
-## 可选采集方案：twitter-cli
+连接器使用 Chrome Native Messaging。Chrome 只允许登记的扩展 ID 调用本机的身份查询和收藏读取。扩展 ID 或 CLI 安装位置改变时重新运行安装命令。
+
+## 可选：导入备份或连接归档文件
+
+旧版备份与按 [EasyMark 导入协议](IMPORT_FORMAT.md) 输出的 JSON/JSONL 仍可导入。使用自有归档流程时可在归档设置中连接文件；已连接 twitter-cli 时，自动同步优先使用平台。以下为手动导出流程。
 
 ### 前置依赖
 
