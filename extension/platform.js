@@ -1,4 +1,15 @@
-export function callPlatform(message, runtime = chrome.runtime) {
+import {writeMany} from './store.js';
+
+export async function callPlatform(message, action, runtime = chrome.runtime) {
+  const packet = await receive(message, runtime);
+  const lastRun = {time:new Date().toISOString(), action, status:packet.done ? 'success' : 'error'};
+  await writeMany({lastCliRun:lastRun});
+  runtime.sendMessage({type:'cli-run-changed'}).catch(()=>{});
+  if (!packet.done) throw new Error(packet.error || '本机连接器返回无效结果。');
+  return packet;
+}
+
+function receive(message, runtime) {
   return new Promise((resolve, reject) => {
     const port = runtime.connectNative('com.easymark.twitter');
     const records = [];
@@ -11,8 +22,7 @@ export function callPlatform(message, runtime = chrome.runtime) {
     port.onMessage.addListener(packet => {
       if (packet.record) records.push(packet.record);
       else {
-        if (packet.done) resolve({...packet, records});
-        else reject(new Error(packet.error || '本机连接器返回无效结果。'));
+        resolve({...packet, records});
         port.disconnect();
       }
     });

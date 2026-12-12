@@ -350,7 +350,21 @@ for (const id of ['search', 'author', 'type', 'from', 'to', 'sort']) $(id).addEv
 $('reset').addEventListener('click', () => {for (const id of ['search', 'author', 'from', 'to']) $(id).value = ''; $('type').value = 'all'; tag = ''; limit = 40; render();});
 $('more').addEventListener('click', () => {limit += 40; render();});
 $('layout').addEventListener('click', () => {const list = $('cards').classList.toggle('list'); $('layout').setAttribute('aria-label', list ? '切换卡片视图' : '切换列表视图');});
+async function showLastRun() {
+  const recorded = await read('lastCliRun', null);
+  const previous = recorded || syncHistory.find(entry => entry.source === 'twitter-cli' && entry.status === 'success');
+  const label = $('platform-last-run');
+  if (!previous) {
+    label.textContent = '本机最近运行 · 暂无记录';
+    return;
+  }
+  const time = new Date(previous.time).toLocaleString('zh-CN', {hour12:false});
+  const result = previous.status === 'success' ? '成功' : '失败';
+  label.textContent = `本机最近运行 · ${time} · ${previous.action} · ${result}`;
+}
+
 function openPlatform() {
+  showLastRun().catch(report);
   sourceStatus();
   $('install-platform').textContent = (navigator.userAgent.includes('Windows') ? 'py -3' : 'python3') + ' native/install.py ' + chrome.runtime.id;
   $('platform').showModal();
@@ -362,7 +376,7 @@ $('platform-test').onclick = async () => {
   if (busy) return;
   busy = true; sourceStatus(); $('platform-status').textContent = '正在用 twitter-cli 验证 X 账号…';
   try {
-    const {account} = await callPlatform({action:'test'});
+    const {account} = await callPlatform({action:'test'}, '测试连接');
     if (platform && platform.id !== account.id) throw new Error('账号已切换，请先断开旧平台。');
     const saved=await update(['platform'],current=>{
       if(current.platform && current.platform.id!==account.id)throw new Error('请先断开原账号。');
@@ -370,7 +384,7 @@ $('platform-test').onclick = async () => {
     }); platform=saved.platform;
     $('platform-status').textContent = '连接成功，可以同步收藏。';
   } catch (error) {$('platform-status').textContent = error.message;}
-  finally {busy=false;sourceStatus();}
+  finally {busy=false;sourceStatus();showLastRun().catch(report);}
 };
 $('platform-disconnect').onclick = async () => {
   if(busy)return;
@@ -414,8 +428,8 @@ $('collapse').onclick = () => {
 };
 for (const [id, title, copy] of [
   ['profile-open', '本地账户', '书签、标签和笔记保存在当前浏览器。可通过「备份 JSON」迁移至其他设备。'],
-  ['help-open', '帮助', '点击「导入备份」选择 XMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
-  ['changes-open', '更新日志 · v1.6.0', '新增 twitter-cli 平台连接、手动同步和后台定时同步。']
+  ['help-open', '帮助', '点击「导入备份」选择 EasyMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
+  ['changes-open', '更新日志 · v1.6.1', '统一 EasyMark 标签页标题，连接平台可查看 twitter-cli 最近运行时间。']
 ]) {
   $(id).onclick = () => {
     $('info-title').textContent = title;
@@ -470,6 +484,7 @@ document.addEventListener('keydown', event => {
 });
 
 chrome.runtime.onMessage.addListener(message=>{
+  if(message.type==='cli-run-changed' && $('platform').open)showLastRun().catch(report);
   if(message.type!=='platform-changed')return;
   Promise.all([read('snapshot',snapshot),read('platform',null),read('syncHistory',[])])
     .then(values=>{[snapshot,platform,syncHistory]=values;render();sourceStatus();}).catch(report);

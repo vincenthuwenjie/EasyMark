@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "EasyMark",
-  "version": "1.6.0",
-  "description": "通过 XMark 导入、搜索和整理 X 收藏，为帖子添加标签与笔记。",
+  "version": "1.6.1",
+  "description": "导入、搜索和整理 X 收藏，为帖子添加标签与笔记。",
   "action": {
     "default_title": "打开 EasyMark"
   },

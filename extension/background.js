@@ -20,7 +20,7 @@ async function pull(automatic){
   if(!source || (automatic && !source.auto))return {};
   const action=automatic?'平台定时同步':'平台手动同步';
   try{
-    const batch=await callPlatform({action:'sync',account:source.id,anchor:source.anchor});
+    const batch=await callPlatform({action:'sync',account:source.id,anchor:source.anchor}, action);
     const result=await update(['snapshot','platform','syncHistory'],({snapshot={records:[]},platform,syncHistory=[]})=>{
       if(platform?.id!==source.id || (automatic && !platform.auto))return {};
       const before=snapshot.records, existing=new Map(before.map(row=>[row.tweet_id,row]));
