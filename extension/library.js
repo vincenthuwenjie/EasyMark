@@ -268,8 +268,6 @@ function sourceStatus() {
   $('file-refresh').disabled = busy || !archiveHandle;
   $('platform-open').textContent = platform ? '平台 · @'+platform.name : '连接平台';
   $('platform-account').textContent = platform ? '已连接 @'+platform.name : '尚未连接';
-  $('platform-auto').checked = !!platform?.auto;
-  $('platform-auto').disabled = busy || !platform;
   $('platform-test').disabled = busy;
   $('platform-disconnect').disabled = busy || !platform;
   $('sync').disabled = busy;
@@ -388,27 +386,20 @@ $('platform-test').onclick = async () => {
 };
 $('platform-disconnect').onclick = async () => {
   if(busy)return;
-  try {await writeMany({platform:null}); platform=null; await chrome.runtime.sendMessage({type:'platform-schedule'}); $('platform-status').textContent='已断开，库内收藏已保留。';}
+  try {await writeMany({platform:null}); platform=null; $('platform-status').textContent='已断开，库内收藏已保留。';}
   catch(error){report(error);}
   sourceStatus();
 };
-$('platform-auto').onchange = async () => {
-  if(!platform || busy)return;
-  const auto=$('platform-auto').checked;
-  try {const saved=await update(['platform'],current=>{if(!current.platform)throw new Error('请先测试连接。');return {platform:{...current.platform,auto}};}); platform=saved.platform;await chrome.runtime.sendMessage({type:'platform-schedule'});}
-  catch(error){report(error);}
-  sourceStatus();
-};
-async function syncPlatform(automatic=false) {
+async function syncPlatform(onOpen=false) {
   if(busy)return;
-  if(!platform){if(!automatic)openPlatform();return;}
+  if(!platform){if(!onOpen)openPlatform();return;}
   busy=true;sourceStatus();
   $('platform-result').textContent='正在同步 X 收藏…';
   try {
-    const result=await chrome.runtime.sendMessage({type:'platform-sync',automatic});
+    const result=await chrome.runtime.sendMessage({type:'platform-sync',onOpen});
     if(!result.ok)throw new Error(result.error);
     if(result.entry)$('platform-result').textContent='同步完成 · 新增 '+result.entry.added+' 条，更新 '+result.entry.updated+' 条';
-    else $('platform-result').textContent='平台已断开或定时同步已关闭';
+    else $('platform-result').textContent='平台已断开';
   } catch(error){$('platform-result').textContent='同步失败';report(error);}
   finally{busy=false;sourceStatus();}
 }
@@ -429,7 +420,7 @@ $('collapse').onclick = () => {
 for (const [id, title, copy] of [
   ['profile-open', '本地账户', '书签、标签和笔记保存在当前浏览器。可通过「备份 JSON」迁移至其他设备。'],
   ['help-open', '帮助', '点击「导入备份」选择 EasyMark JSON 或 JSONL 文件。打开书签可添加标签和笔记，点击「关注」即可加入关注列表。'],
-  ['changes-open', '更新日志 · v1.6.1', '统一 EasyMark 标签页标题，连接平台可查看 twitter-cli 最近运行时间。']
+  ['changes-open', '更新日志 · v1.6.2', '打开收藏页时同步一次，随时可点「同步到最新」。已移除后台定时同步。']
 ]) {
   $(id).onclick = () => {
     $('info-title').textContent = title;
@@ -496,8 +487,7 @@ async function start() {
   settings = {auto: settings.auto !== false}; // Retire the old bridge URL/token, preserving existing data.
   await writeMany({settings});
   render(); notice(); sourceStatus();
-  if (platform?.auto && !document.hidden) await syncPlatform(true);
-  else if (!platform && archiveHandle && settings.auto) await sync(false, '打开时更新');
-  setInterval(() => {if(document.hidden || $('settings').open || $('platform').open)return; if(!platform && settings.auto && archiveHandle)sync();}, 300000);
+  if (platform) await syncPlatform(true);
+  else if (archiveHandle && settings.auto) await sync(false, '打开时更新');
 }
 start().catch(report);

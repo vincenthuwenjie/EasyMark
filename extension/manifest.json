@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EasyMark",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "导入、搜索和整理 X 收藏，为帖子添加标签与笔记。",
   "action": {
     "default_title": "打开 EasyMark"
@@ -15,7 +15,6 @@
   },
   "host_permissions": [],
   "permissions": [
-    "nativeMessaging",
-    "alarms"
+    "nativeMessaging"
   ]
 }
